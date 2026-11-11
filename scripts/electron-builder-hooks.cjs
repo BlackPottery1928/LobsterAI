@@ -20,11 +20,10 @@ const { collectHostPeerLeftovers, measureDirectorySize } = require('./openclaw-p
 const { verifyOpenClawPluginSdkBridge } = require('./openclaw-plugin-sdk-bridge.cjs');
 const { createOpenClawWindowsPayload } = require('./openclaw-windows-payload.cjs');
 const { pruneOpenClawMacPayload } = require('./openclaw-mac-payload.cjs');
-const { configureBetterSqlite3MacPayload } = require('./better-sqlite3-mac-payload.cjs');
 const { createSkillExclusionFilter, loadSkillExclusions } = require('./skill-exclusions.cjs');
 const { ensureSkillPythonDeps } = require('./setup-skill-python-deps.js');
 const { configureBetterSqlite3Payload } = require('./better-sqlite3-payload.cjs');
-const { createSkillsPayloadFilter } = require('./skill-payload.cjs');
+const { combineSkillFilters, createSkillsPayloadFilter } = require('./skill-payload.cjs');
 const { prepareMacSkills, verifyPackagedMacSkills } = require('./skill-mac-dependencies.cjs');
 
 function isWindowsTarget(context) {
@@ -746,8 +745,10 @@ async function beforePack(context) {
         label: 'SKILLs',
         dir: path.join(__dirname, '..', 'SKILLs'),
         prefix: 'SKILLs',
-        filter: createSkillExclusionFilter(),
-        filter: createSkillsPayloadFilter(path.join(__dirname, '..', 'SKILLs')),
+        filter: combineSkillFilters(
+          createSkillExclusionFilter(),
+          createSkillsPayloadFilter(path.join(__dirname, '..', 'SKILLs'))
+        ),
       },
       {
         label: 'Python runtime',
