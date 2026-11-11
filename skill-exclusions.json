@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "exclusions": [
+    "content-planner",
+    "daily-trending",
+    "develop-web-game",
+    "imap-smtp-email",
+    "remotion",
+    "seedance",
+    "seedream",
+    "skill-vetter",
+    "skin-creator",
+    "stock-analyzer",
+    "stock-announcements",
+    "stock-explorer",
+    "technology-news-search",
+    "weather",
+    "web-search",
+    "youdaonote"
+  ]
+}

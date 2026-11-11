@@ -322,6 +322,48 @@ const PennyActivityIcon: React.FC = () => (
   <GiftIcon className="h-4 w-4 shrink-0 text-[#111111] dark:text-white" aria-hidden="true" />
 );
 
+interface LoggedOutMenuProps {
+  onClose: () => void;
+  onLogin: () => Promise<void>;
+}
+
+const LoggedOutMenu: React.FC<LoggedOutMenuProps> = ({ onClose, onLogin }) => {
+  const handleLogin = async () => {
+    onClose();
+    await onLogin();
+  };
+
+  const handlePennyActivity = async () => {
+    try {
+      await window.electron.shell.openExternal(getPortalPennyActivityUrl());
+      onClose();
+      reportAccountMenuAction('open_penny_activity', { isLoggedIn: false, result: 'success' });
+    } catch (error) {
+      reportAccountMenuAction('open_penny_activity', { isLoggedIn: false, result: 'failed' });
+      throw error;
+    }
+  };
+
+  return (
+    <div className="absolute bottom-full left-[-0.5rem] z-50 mb-1 w-[14.5rem] overflow-hidden rounded-xl border border-border bg-surface shadow-popover popover-enter">
+      <div className="py-1">
+        <AccountMenuAction
+          icon={<UserAvatarIcon className="h-4 w-4 shrink-0" />}
+          label={i18nService.t('login')}
+          onClick={handleLogin}
+        />
+        <div style={{ display: 'none' }}>
+          <AccountMenuAction
+            icon={<PennyActivityIcon />}
+            label={i18nService.t('authPennyActivityEntry')}
+            onClick={handlePennyActivity}
+          />
+        </div>
+      </div>
+    </div>
+  );
+};
+
 interface UserMenuProps {
   dailyCheckInSnapshot: DailyCheckInSnapshot | null;
   onClose: () => void;
@@ -631,7 +673,7 @@ const UserMenu: React.FC<UserMenuProps> = ({
       </div>
 
       {/* Account destinations */}
-      <div className="py-1">
+      <div className="py-1" style={{ display: 'none' }}>
         {visibleAccountPlan && (
           <AccountPlanAction
             label={visibleAccountPlan.label}
@@ -649,8 +691,7 @@ const UserMenu: React.FC<UserMenuProps> = ({
           />
         )}
         <DailyCheckInAccountMenuEntry
-          enabled={startupCreditEntry.resolved
-            && !startupCreditEntry.available}
+          enabled={false}
           initialSnapshot={dailyCheckInSnapshot}
           loadOnMount={false}
           suppressed={!startupCreditEntry.resolved
@@ -672,17 +713,17 @@ const UserMenu: React.FC<UserMenuProps> = ({
           label={i18nService.t('authUsageOverview')}
           onClick={handleUsageOverview}
         />
-        <AccountMenuAction
-          icon={<PortalMenuIcon src={rechargeIconUrl} darkInvert />}
-          label={i18nService.t('authGoRecharge')}
-          onClick={handleRecharge}
-        />
+          <AccountMenuAction
+            icon={<PortalMenuIcon src={rechargeIconUrl} darkInvert />}
+            label={i18nService.t('authGoRecharge')}
+            onClick={handleRecharge}
+          />
       </div>
 
       <AccountMenuSeparator />
 
       {/* Campaigns, invitations and feedback */}
-      <div className="py-1">
+      <div className="py-1"  style={{ display: 'none' }}>
         {campaignActionLabel && (
           <AccountMenuAction
             icon={<PortalMenuIcon src={promoSubscriptionIconUrl} darkInvert />}
@@ -702,11 +743,13 @@ const UserMenu: React.FC<UserMenuProps> = ({
           );
         })}
         {pennyActivityEntryVisible && (
-          <AccountMenuAction
-            icon={<PennyActivityIcon />}
-            label={i18nService.t('authPennyActivityEntry')}
-            onClick={handlePennyActivity}
-          />
+          <div style={{ display: 'none' }}>
+            <AccountMenuAction
+              icon={<PennyActivityIcon />}
+              label={i18nService.t('authPennyActivityEntry')}
+              onClick={handlePennyActivity}
+            />
+          </div>
         )}
         <AccountMenuAction
           icon={<PortalMenuIcon src={inviteCreditsIconUrl} darkInvert />}
