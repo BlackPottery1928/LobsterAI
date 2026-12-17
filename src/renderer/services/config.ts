@@ -1,5 +1,6 @@
 import {
   ApiFormat,
+  applyDefinitionOwnedProviderConfig,
   applyModelRuntimeProfileDefaults,
   migrateKimiK3LegacyCustomParams,
   ModelRuntimeProfile,
@@ -199,7 +200,8 @@ const normalizeProvidersConfig = (providers: AppConfig['providers']): AppConfig[
   }
 
   return Object.fromEntries(
-    Object.entries(providers).map(([providerKey, providerConfig]) => {
+    Object.entries(providers).map(([providerKey, storedProviderConfig]) => {
+      const providerConfig = applyDefinitionOwnedProviderConfig(providerKey, storedProviderConfig);
       const baseUrl = normalizeProviderBaseUrl(providerKey, providerConfig.baseUrl);
       const apiFormat = normalizeProviderApiFormat(providerKey, providerConfig.apiFormat);
       return [
@@ -637,10 +639,10 @@ const hydrateStoredConfig = (storedConfig: AppConfig): AppConfig => {
         }).map(([providerKey, providerConfig]) => [
           providerKey,
           (() => {
-            const mergedProvider = {
+            const mergedProvider = applyDefinitionOwnedProviderConfig(providerKey, {
               ...((defaultConfig.providers as Record<string, unknown>)?.[providerKey] as Record<string, unknown> ?? {}),
               ...providerConfig,
-            };
+            });
             // Filter out retired default models once per migration version so
             // models explicitly added or discovered by the user survive restarts.
             const removedIds = !hasAppliedRemovedModelsMigration

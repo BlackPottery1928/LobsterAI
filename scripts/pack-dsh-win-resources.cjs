@@ -22,7 +22,8 @@
 const fs = require('fs');
 const path = require('path');
 const tar = require('tar');
-const { createSkillsPayloadFilter } = require('./skill-payload.cjs');
+const { createSkillExclusionFilter } = require('./skill-exclusions.cjs');
+const { combineSkillFilters, createSkillsPayloadFilter } = require('./skill-payload.cjs');
 
 const EXCLUDED_FILE_PATTERNS = [
   /\.map$/i,
@@ -200,7 +201,10 @@ function main() {
       {
         dir: path.join(projectRoot, 'SKILLs'),
         prefix: 'SKILLs',
-        filter: createSkillsPayloadFilter(path.join(projectRoot, 'SKILLs')),
+        filter: combineSkillFilters(
+          createSkillExclusionFilter(),
+          createSkillsPayloadFilter(path.join(projectRoot, 'SKILLs'))
+        ),
       },
       { dir: path.join(projectRoot, 'resources', 'python-win'), prefix: 'python-win' },
     ];

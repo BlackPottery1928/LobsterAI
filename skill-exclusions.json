@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "exclusions": [
+    "imap-smtp-email",
+    "web-search"
+  ]
+}

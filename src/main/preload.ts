@@ -164,6 +164,7 @@ import {
 } from '../shared/htmlShare/constants';
 import { ImIpcChannel } from '../shared/im/constants';
 import { type ImageCreationCatalog, ImageCreationIpc, type ImageExampleReference } from '../shared/imageCreation/constants';
+import { IntranetAuthIpcChannel } from '../shared/intranetAuth/constants'; // [INTRA-ONLY]
 import {
   KitIpcChannel,
   type KitReference,
@@ -1895,6 +1896,10 @@ contextBridge.exposeInMainWorld('electron', {
     getAccessState: (): Promise<AuthAccessState> => ipcRenderer.invoke(AuthIpcChannel.GetAccessState),
     login: (loginUrl?: string) => ipcRenderer.invoke(AuthIpcChannel.Login, { loginUrl }),
     cancelLogin: () => ipcRenderer.invoke(AuthIpcChannel.CancelLogin),
+    // [INTRA-ONLY] Employee-ID (工号) + password login against the intranet
+    // permission service.
+    loginWithCredentials: (employeeId: string, password: string) =>
+      ipcRenderer.invoke(IntranetAuthIpcChannel.Login, { employeeId, password }),
     exchange: (code: string) => ipcRenderer.invoke(AuthIpcChannel.Exchange, { code }),
     getUser: () => ipcRenderer.invoke(AuthIpcChannel.GetUser),
     getCachedSnapshot: () => ipcRenderer.invoke(AuthIpcChannel.GetCachedSnapshot),

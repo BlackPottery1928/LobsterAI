@@ -5,6 +5,7 @@ const path = require('path');
 const { createHash } = require('crypto');
 const { spawnSync } = require('child_process');
 const { Arch } = require('builder-util');
+const { loadSkillExclusions } = require('./skill-exclusions.cjs');
 
 const MAC_PLATFORM = 'darwin';
 const MAC_ARCHES = ['arm64', 'x64'];
@@ -30,9 +31,17 @@ function readJson(file) {
   return JSON.parse(fs.readFileSync(file, 'utf8'));
 }
 
+/**
+ * Skills with a package.json under root, minus those excluded from packaging by
+ * skill-exclusions.json. The mac payload preparation and the post-pack
+ * verification walk the same list: an excluded skill is never in the packaged
+ * Resources/SKILLs tree, so verifying it fails with ENOENT.
+ */
 function skillNames(root) {
+  const excluded = loadSkillExclusions({ repoRoot: path.resolve(__dirname, '..') }).idSet;
   return fs.readdirSync(root, { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && fs.existsSync(path.join(root, entry.name, 'package.json')))
+    .filter(entry => entry.isDirectory() && !excluded.has(entry.name)
+      && fs.existsSync(path.join(root, entry.name, 'package.json')))
     .map(entry => entry.name);
 }
 

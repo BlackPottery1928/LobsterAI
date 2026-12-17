@@ -1,8 +1,4 @@
-import {
-  AuthLoginFailureReason,
-  AuthSessionChangeReason,
-  AuthSessionStatus,
-} from '@shared/auth/constants';
+import { AuthSessionChangeReason, AuthSessionStatus } from '@shared/auth/constants';
 import { LobsterAIRequestCapability, ProviderName } from '@shared/providers';
 import { afterEach, describe, expect, test, vi } from 'vitest';
 
@@ -11,11 +7,15 @@ import {
   EnterpriseQuotaReason,
 } from '../../shared/enterpriseAccount/constants';
 import type { EnterpriseAccountContext } from '../../shared/enterpriseAccount/types';
-import { ModelPresetId, modelPresetModelId } from '../../shared/modelPresets/constants';
+import {
+  closeIntranetCredentialLogin,
+  getIntranetCredentialLoginState,
+  submitIntranetCredentialLogin,
+} from '../components/auth/intranetCredentialLoginBridge';
 import { setEnterpriseAccountContext } from '../features/enterpriseAccount/enterpriseAccountSlice';
 import { store } from '../store';
 import { setLoggedIn, setLoggedOut } from '../store/slices/authSlice';
-import { clearServerModels, ServerModelLoadStatus, setAvailableModels, setSelectedModel, setServerModels } from '../store/slices/modelSlice';
+import { clearServerModels, ServerModelLoadStatus, setServerModels } from '../store/slices/modelSlice';
 import {
   authService,
   isAuthAccountRequestCurrent,
@@ -23,8 +23,7 @@ import {
   mapPricingCatalogTextModelsToServerModels,
   mapPricingCatalogToPublicServerModels,
 } from './auth';
-import { browserLoginSession, BrowserLoginStatus } from './browserLoginSession';
-import { getPortalLoginUrl } from './endpoints';
+import { browserLoginSession } from './browserLoginSession';
 import { i18nService } from './i18n';
 
 afterEach(() => {
@@ -289,258 +288,92 @@ describe('auth-scoped renderer requests', () => {
   });
 });
 
-describe('browser login cancellation and callback ordering', () => {
-  const setup = () => {
-    const apiFetch = vi.fn().mockResolvedValue({
-      ok: true, data: { data: { value: 'https://lobsterai.youdao.com/portal#/login' } },
-    });
-    const login = vi.fn().mockResolvedValue({ success: true, redirectUrl: 'https://example.com/login' });
-    const exchange = vi.fn().mockResolvedValue({ success: false });
-    const cancelLogin = vi.fn().mockResolvedValue({ success: true });
-    vi.stubGlobal('window', {
-      electron: { api: { fetch: apiFetch }, auth: { login, exchange, cancelLogin }, log: { fromRenderer: vi.fn() } },
-    });
-    return { apiFetch, login, exchange, cancelLogin };
+// [INTRA-ONLY] Login is routed through the in-app credential form for intranet
+// builds, so the system-browser handoff these tests used to cover is no longer
+// reachable while `INTRANET_CREDENTIAL_LOGIN_ENABLED` is true.
+describe('login diagnostics', () => {
+  const INTRANET_USER = {
+    userId: 'E1001',
+    yid: 'E1001',
+    nickname: 'E1001',
+    avatarUrl: null,
   };
 
-  test('cancel while resolving the URL prevents a delayed browser launch', async () => {
-    const mocks = setup();
-    let resolveLookup: (value: unknown) => void = () => {};
-    mocks.apiFetch.mockImplementationOnce(() => new Promise(resolve => { resolveLookup = resolve; }));
-    const pending = authService.login();
-    await vi.waitFor(() => expect(mocks.apiFetch).toHaveBeenCalled());
-    await authService.cancelLogin();
-    resolveLookup({ ok: true, data: { data: { value: 'https://example.com/login' } } });
-    await expect(pending).resolves.toMatchObject({ reason: AuthLoginFailureReason.Cancelled });
-    expect(mocks.login).not.toHaveBeenCalled();
-    expect(browserLoginSession.getSnapshot()).toBeNull();
-  });
-
-  test('cancelled browser handoff and callback cannot reopen the wait or exchange credentials', async () => {
-    const mocks = setup();
-    let resolveOpen: (value: unknown) => void = () => {};
-    mocks.login.mockImplementationOnce(() => new Promise(resolve => { resolveOpen = resolve; }));
-    const pending = authService.login();
-    await vi.waitFor(() => expect(mocks.login).toHaveBeenCalled());
-    await authService.cancelLogin();
-    resolveOpen({ success: true, redirectUrl: 'https://example.com/login' });
-    await pending;
-    await expect(authService.handleCallback('cancelled-code')).resolves.toBe(false);
-    expect(mocks.exchange).not.toHaveBeenCalled();
-    expect(browserLoginSession.getSnapshot()).toBeNull();
-  });
-
-  test('cancel during exchange ignores a late successful reply', async () => {
-    const mocks = setup();
-    await authService.login();
-    let resolveExchange: (value: unknown) => void = () => {};
-    mocks.exchange.mockImplementationOnce(() => new Promise(resolve => { resolveExchange = resolve; }));
-    const pending = authService.handleCallback('pending-code');
-    expect(browserLoginSession.getSnapshot()?.status).toBe(BrowserLoginStatus.Verifying);
-    await authService.cancelLogin();
-    resolveExchange({ success: true, user: { yid: 'late-user', nickname: 'Late User', avatarUrl: null } });
-    await expect(pending).resolves.toBe(false);
-    expect(store.getState().auth.isLoggedIn).toBe(false);
-    expect(browserLoginSession.getSnapshot()).toBeNull();
-  });
-
-  test('a callback failure is not overwritten by a late browser launch reply', async () => {
-    const mocks = setup();
-    let resolveOpen: (value: unknown) => void = () => {};
-    mocks.login.mockImplementationOnce(() => new Promise(resolve => { resolveOpen = resolve; }));
-    const pending = authService.login();
-    await vi.waitFor(() => expect(mocks.login).toHaveBeenCalled());
-    await authService.handleCallback('rejected-code');
-    resolveOpen({ success: true, redirectUrl: 'https://example.com/login' });
-    await pending;
-    expect(browserLoginSession.getSnapshot()?.status).toBe(BrowserLoginStatus.Failed);
-  });
-});
-
-describe('login diagnostics', () => {
-  test('persists renderer lifecycle logs without including the login URL', async () => {
+  const stubCredentialLoginWindow = (loginWithCredentials: ReturnType<typeof vi.fn>) => {
+    const login = vi.fn();
     const fromRenderer = vi.fn();
-    const loginResult = {
+    vi.spyOn(console, 'log').mockImplementation(() => {});
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    vi.spyOn(console, 'debug').mockImplementation(() => {});
+    vi.stubGlobal('window', {
+      dispatchEvent: vi.fn(),
+      electron: {
+        auth: { login, loginWithCredentials },
+        log: { fromRenderer },
+      },
+    });
+    return { fromRenderer, login };
+  };
+
+  test('collects credentials in-app instead of handing off to the system browser', async () => {
+    const loginWithCredentials = vi.fn().mockResolvedValue({
       success: true,
-      redirectUrl: 'https://lobsterai.youdao.com/portal#/login?source=electron',
-    };
-    const login = vi.fn().mockResolvedValue(loginResult);
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.stubGlobal('window', {
-      electron: {
-        api: {
-          fetch: vi.fn().mockResolvedValue({
-            ok: true,
-            data: { data: { value: 'https://lobsterai.youdao.com/portal#/login' } },
-          }),
-        },
-        auth: { login, cancelLogin: vi.fn().mockResolvedValue({ success: true }) },
-        log: { fromRenderer },
-      },
-    });
-
-    await expect(authService.login()).resolves.toEqual(loginResult);
-
-    expect(login).toHaveBeenCalledWith('https://lobsterai.youdao.com/portal#/login');
-    expect(fromRenderer).toHaveBeenCalledWith(
-      'info',
-      'AuthService',
-      expect.stringMatching(/^login attempt \d+ started$/),
-    );
-    expect(fromRenderer).toHaveBeenCalledWith(
-      'info',
-      'AuthService',
-      expect.stringMatching(/^login attempt \d+ handed off to the system browser$/),
-    );
-    expect(fromRenderer.mock.calls.flat().join(' ')).not.toContain('lobsterai.youdao.com');
-  });
-
-  test('returns the IPC failure result without throwing and records a warning', async () => {
-    const fromRenderer = vi.fn();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    vi.stubGlobal('window', {
-      electron: {
-        api: {
-          fetch: vi.fn().mockResolvedValue({
-            ok: true,
-            data: { data: { value: 'https://lobsterai.youdao.com/portal#/login' } },
-          }),
-        },
-        auth: { login: vi.fn().mockResolvedValue({ success: false, error: 'open failed' }) },
-        log: { fromRenderer },
-      },
-    });
-
-    await expect(authService.login()).resolves.toEqual({
-      success: false,
-      error: 'open failed',
-    });
-
-    expect(fromRenderer).toHaveBeenCalledWith(
-      'warn',
-      'AuthService',
-      expect.stringMatching(/^login attempt \d+ could not open the system browser reason=unknown$/),
-    );
-    // Keep an actionable error instead of silently dismissing the login gate.
-    expect(browserLoginSession.getSnapshot()).toEqual({ status: BrowserLoginStatus.OpenFailed, url: null });
-  });
-
-  test('offers the login link when the browser could not be opened', async () => {
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const manualUrl = 'https://lobsterai.youdao.com/portal#/login?source=electron&state=s';
-    vi.stubGlobal('window', {
-      electron: {
-        api: {
-          fetch: vi.fn().mockResolvedValue({
-            ok: true,
-            data: { data: { value: 'https://lobsterai.youdao.com/portal#/login' } },
-          }),
-        },
-        auth: {
-          login: vi.fn().mockResolvedValue({
-            success: false,
-            reason: AuthLoginFailureReason.OpenTimedOut,
-            redirectUrl: manualUrl,
-          }),
-        },
-        log: { fromRenderer: vi.fn() },
-      },
-    });
-
-    await authService.login();
-
-    expect(browserLoginSession.getSnapshot()).toEqual({
-      status: BrowserLoginStatus.OpenFailed,
-      url: manualUrl,
-    });
-  });
-
-  test('keeps the login wait visible until the account signs in', async () => {
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const loginUrl = 'https://lobsterai.youdao.com/portal#/login?source=electron&state=s';
-    let resolveLogin: (value: { success: boolean; redirectUrl: string }) => void = () => {};
-    vi.stubGlobal('window', {
-      electron: {
-        api: {
-          fetch: vi.fn().mockResolvedValue({
-            ok: true,
-            data: { data: { value: 'https://lobsterai.youdao.com/portal#/login' } },
-          }),
-        },
-        auth: { login: vi.fn(() => new Promise(resolve => { resolveLogin = resolve; })) },
-        log: { fromRenderer: vi.fn() },
-      },
-    });
-
-    const pending = authService.login();
-    expect(browserLoginSession.getSnapshot()?.status).toBe(BrowserLoginStatus.Opening);
-    await vi.waitFor(() => expect(window.electron.auth.login).toHaveBeenCalled());
-    resolveLogin({ success: true, redirectUrl: loginUrl });
-    await pending;
-    expect(browserLoginSession.getSnapshot()).toEqual({ status: BrowserLoginStatus.Waiting, url: loginUrl });
-
-    store.dispatch(setLoggedIn({
-      user: { yid: 'signed-in-user', nickname: 'Signed In User', avatarUrl: null },
+      user: INTRANET_USER,
       quota: null,
-      ownerAccountKey: 'personal:signed-in-user',
-    }));
-    expect(browserLoginSession.getSnapshot()).toBeNull();
-  });
-
-  test('uses the portal login URL when the overmind lookup stalls', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const login = vi.fn().mockResolvedValue({ success: true });
-    vi.stubGlobal('window', {
-      electron: {
-        api: { fetch: vi.fn(() => new Promise(() => {})) },
-        auth: { login, cancelLogin: vi.fn().mockResolvedValue({ success: true }) },
-        log: { fromRenderer: vi.fn() },
-      },
+      enterpriseContext: null,
     });
+    const { fromRenderer, login } = stubCredentialLoginWindow(loginWithCredentials);
 
     const pending = authService.login();
-    await vi.advanceTimersByTimeAsync(2_999);
+    expect(getIntranetCredentialLoginState().open).toBe(true);
+    submitIntranetCredentialLogin({ employeeId: 'E1001', password: 'p@ssw0rd' });
+    await expect(pending).resolves.toEqual({ success: true });
+
+    expect(loginWithCredentials).toHaveBeenCalledWith('E1001', 'p@ssw0rd');
     expect(login).not.toHaveBeenCalled();
-    await vi.advanceTimersByTimeAsync(1);
-    await pending;
-
-    expect(login).toHaveBeenCalledWith(getPortalLoginUrl());
+    expect(store.getState().auth.ownerAccountKey).toBe('personal:E1001');
+    expect(getIntranetCredentialLoginState().open).toBe(false);
+    expect(fromRenderer.mock.calls.flat().join(' ')).not.toContain('p@ssw0rd');
   });
 
-  test('reuses the last resolved login URL when a later lookup stalls', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(console, 'warn').mockImplementation(() => {});
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    vi.spyOn(console, 'log').mockImplementation(() => {});
-    const resolvedUrl = 'https://lobsterai.youdao.com/portal#/login?from=overmind';
-    const fetch = vi.fn()
-      .mockResolvedValueOnce({ ok: true, data: { data: { value: resolvedUrl } } })
-      .mockImplementation(() => new Promise(() => {}));
-    const login = vi.fn().mockResolvedValue({ success: true });
-    vi.stubGlobal('window', {
-      electron: {
-        api: { fetch },
-        auth: { login, cancelLogin: vi.fn().mockResolvedValue({ success: true }) },
-        log: { fromRenderer: vi.fn() },
-      },
-    });
+  test('re-opens the form with an inline error and retries after a rejection', async () => {
+    const loginWithCredentials = vi.fn()
+      .mockResolvedValueOnce({ success: false, reason: 'invalid_credentials' })
+      .mockResolvedValueOnce({
+        success: true,
+        user: INTRANET_USER,
+        quota: null,
+        enterpriseContext: null,
+      });
+    stubCredentialLoginWindow(loginWithCredentials);
 
-    await authService.login();
     const pending = authService.login();
-    await vi.advanceTimersByTimeAsync(3_000);
-    await pending;
+    submitIntranetCredentialLogin({ employeeId: 'E1001', password: 'wrong' });
 
-    expect(login).toHaveBeenNthCalledWith(1, resolvedUrl);
-    expect(login).toHaveBeenNthCalledWith(2, resolvedUrl);
+    await vi.waitFor(() => {
+      expect(getIntranetCredentialLoginState().error)
+        .toBe(i18nService.t('intranetLoginInvalidCredentials'));
+    });
+    expect(getIntranetCredentialLoginState().open).toBe(true);
+
+    submitIntranetCredentialLogin({ employeeId: 'E1001', password: 'right' });
+    await expect(pending).resolves.toEqual({ success: true });
+    expect(loginWithCredentials).toHaveBeenLastCalledWith('E1001', 'right');
+  });
+
+  test('resolves as cancelled when the form closes', async () => {
+    const loginWithCredentials = vi.fn();
+    stubCredentialLoginWindow(loginWithCredentials);
+
+    const pending = authService.login();
+    closeIntranetCredentialLogin();
+
+    await expect(pending).resolves.toEqual({
+      success: false,
+      cancelled: true,
+      error: i18nService.t('intranetLoginCancelled'),
+    });
+    expect(loginWithCredentials).not.toHaveBeenCalled();
   });
 });
 
@@ -561,7 +394,7 @@ describe('quota checks', () => {
     expect(getQuota).not.toHaveBeenCalled();
   });
 
-  test('refreshes quota, profile summary, and server model accessibility together', async () => {
+  test('refreshes quota and profile summary together', async () => {
     const getQuota = vi.fn().mockResolvedValue({
       success: true,
       quota: {
@@ -583,22 +416,11 @@ describe('quota checks', () => {
         creditItems: [],
       },
     });
-    const getModels = vi.fn().mockResolvedValue({
-      success: true,
-      models: [{
-        modelId: 'qwen3.7-plus',
-        modelName: 'Qwen3.7 Plus',
-        provider: 'LobsterAI',
-        apiFormat: 'openai',
-        accessible: true,
-      }],
-    });
     vi.stubGlobal('window', {
       electron: {
         auth: {
           getQuota,
           getProfileSummary,
-          getModels,
         },
       },
     });
@@ -619,15 +441,9 @@ describe('quota checks', () => {
 
     expect(getQuota).toHaveBeenCalledOnce();
     expect(getProfileSummary).toHaveBeenCalledOnce();
-    expect(getModels).toHaveBeenCalledOnce();
     expect(store.getState().auth.quota?.creditsRemaining).toBe(90);
-    expect(store.getState().model.availableModels).toEqual(expect.arrayContaining([
-      expect.objectContaining({
-        id: 'qwen3.7-plus',
-        providerKey: ProviderName.LobsteraiServer,
-        accessible: true,
-      }),
-    ]));
+    // Server plan models are disabled in this build; none may enter the store.
+    expect(store.getState().model.availableModels.some(m => m.isServerModel)).toBe(false);
   });
 
   test('shares concurrent quota checks to avoid duplicate IPC requests', async () => {
@@ -645,13 +461,11 @@ describe('quota checks', () => {
     });
     const getQuota = vi.fn().mockReturnValue(quotaResponse);
     const getProfileSummary = vi.fn().mockResolvedValue({ success: true, data: null });
-    const getModels = vi.fn().mockResolvedValue({ success: true, models: [] });
     vi.stubGlobal('window', {
       electron: {
         auth: {
           getQuota,
           getProfileSummary,
-          getModels,
         },
         log: { fromRenderer: vi.fn() },
       },
@@ -680,7 +494,6 @@ describe('quota checks', () => {
     ]);
     expect(getQuota).toHaveBeenCalledOnce();
     expect(getProfileSummary).toHaveBeenCalledOnce();
-    expect(getModels).toHaveBeenCalledOnce();
   });
 
   test('does not join a quota check started by a previous account', async () => {
@@ -814,47 +627,8 @@ describe('server model loading', () => {
     .filter(model => model.isServerModel)
     .map(model => model.id);
 
-  test.each(['catalog', 'preferences'] as const)('preserves a custom pick made while waiting for the %s response', async delayed => {
-    signIn();
-    const preset = { ...serverModel, modelId: modelPresetModelId(ModelPresetId.Balanced), presetId: ModelPresetId.Balanced };
-    const custom = { id: serverModel.modelId, name: 'Own API', providerKey: ProviderName.OpenAI };
-    let resume!: () => void;
-    const pending = new Promise<void>(resolve => { resume = resolve; });
-    const preferences: Record<string, string> = { main: ModelPresetId.Balanced, expert: ModelPresetId.Balanced };
-    const getPreferences = vi.fn(async () => {
-      const data = { ...preferences };
-      if (delayed === 'preferences') await pending;
-      return { success: true, data };
-    });
-    vi.stubGlobal('window', { electron: {
-      auth: { getModels: async () => {
-        if (delayed === 'catalog') await pending;
-        return { success: true, models: [preset] };
-      } },
-      modelPresets: { getPreferences },
-    } });
-    const originalModels = store.getState().model.availableModels.filter(model => !model.isServerModel && !model.isDshPluginModel);
-    try {
-      store.dispatch(setAvailableModels([custom]));
-      const refresh = authService.refreshServerModels();
-      if (delayed === 'preferences') await vi.waitFor(() => expect(getPreferences).toHaveBeenCalledOnce());
-      delete preferences.main;
-      store.dispatch(setSelectedModel({ agentId: 'main', model: custom }));
-      resume();
-      await expect(refresh).resolves.toBe(true);
-      expect(store.getState().model.selectedModelByAgent.main).toMatchObject(custom);
-      expect(store.getState().model.selectedModelByAgent.expert?.presetId).toBe(ModelPresetId.Balanced);
-    } finally {
-      store.dispatch(setAvailableModels(originalModels));
-    }
-  });
-
-  test('retries in the background after a transient failure', async () => {
-    vi.useFakeTimers();
-    vi.spyOn(console, 'debug').mockImplementation(() => {});
-    const getModels = vi.fn()
-      .mockRejectedValueOnce(new Error('net::ERR_INTERNET_DISCONNECTED'))
-      .mockResolvedValueOnce({ success: true, models: [serverModel] });
+  test('does not request or dispatch server models while disabled', async () => {
+    const getModels = vi.fn();
     vi.stubGlobal('window', {
       electron: {
         auth: { getModels },
@@ -863,7 +637,6 @@ describe('server model loading', () => {
     });
     signIn();
 
-    // The first attempt settles immediately so startup never waits on backoff.
     await expect(authService.refreshServerModels()).resolves.toBe(false);
     expect(planModelIds()).toEqual([]);
     expect(store.getState().model.serverModelLoadStatus).toBe(ServerModelLoadStatus.Error);
@@ -1615,135 +1388,7 @@ describe('auth state restoration', () => {
     expect(store.getState().enterpriseAccount.context).toBeNull();
     expect(store.getState().auth.ownerAccountKey).toBe('personal:next@example.com');
   });
-
-  test('init hydrates personal account and cached models via SWR without blocking on live getUser', async () => {
-    const cachedUser = {
-      id: 1,
-      yid: 'cached@example.com',
-      nickname: 'Cached User',
-    };
-    const cachedQuota = {
-      subscriptionStatus: 'pro',
-      remainingCredits: 320,
-    };
-    const cachedModels = [
-      {
-        modelId: 'deepseek-v4',
-        modelName: 'DeepSeek V4',
-        provider: 'LobsterAI',
-        apiFormat: 'openai',
-        accessible: true,
-      },
-    ];
-    let resolveLiveGetUser!: (value: unknown) => void;
-    const getUser = vi.fn(() => new Promise((resolve) => {
-      resolveLiveGetUser = resolve;
-    }));
-    const getCachedSnapshot = vi.fn().mockResolvedValue({
-      success: true,
-      hasCredentials: true,
-      cachedUser,
-      cachedQuota,
-      cachedModels,
-      cachedEnterpriseContext: null,
-    });
-    const getModels = vi.fn().mockResolvedValue({ success: true, models: cachedModels });
-    const getPricingCatalog = vi.fn().mockResolvedValue({ success: true, textModels: [] });
-
-    vi.stubGlobal('window', {
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      electron: {
-        auth: {
-          getPendingCallback: vi.fn().mockResolvedValue(null),
-          getCachedSnapshot,
-          getUser,
-          getModels,
-          getPricingCatalog,
-          onCallback: vi.fn(() => () => undefined),
-          onLifecycleEvent: vi.fn(() => () => undefined),
-          onQuotaChanged: vi.fn(() => () => undefined),
-          onSessionChanged: vi.fn(() => () => undefined),
-        },
-        enterpriseAccount: {
-          onContextInvalidated: vi.fn(() => () => undefined),
-        },
-        modelPresets: {
-          getPreferences: vi.fn().mockResolvedValue({ success: true, data: {} }),
-        },
-        window: {
-          onStateChanged: vi.fn(() => () => undefined),
-        },
-        log: { fromRenderer: vi.fn() },
-      },
-    });
-
-    // Must settle immediately even while getUser() is still pending.
-    await authService.init();
-
-    expect(getCachedSnapshot).toHaveBeenCalledOnce();
-    expect(store.getState().auth.isLoading).toBe(false);
-    expect(store.getState().auth.isLoggedIn).toBe(true);
-    expect(store.getState().auth.user?.yid).toBe('cached@example.com');
-    expect(store.getState().model.availableModels.filter(m => m.isServerModel).map(m => m.id))
-      .toEqual(['deepseek-v4']);
-    expect(getUser).toHaveBeenCalledOnce();
-
-    resolveLiveGetUser({
-      success: true,
-      user: { ...cachedUser, nickname: 'Fresh User' },
-      quota: cachedQuota,
-    });
-    await vi.waitFor(() => {
-      expect(store.getState().auth.user?.nickname).toBe('Fresh User');
-    });
-  });
-
-  test('init marks unauthenticated immediately when cached snapshot reports no credentials', async () => {
-    const getUser = vi.fn();
-    const getCachedSnapshot = vi.fn().mockResolvedValue({
-      success: true,
-      hasCredentials: false,
-      cachedUser: null,
-      cachedQuota: null,
-      cachedModels: null,
-      cachedEnterpriseContext: null,
-    });
-    const getPricingCatalog = vi.fn().mockResolvedValue({ success: true, textModels: [] });
-
-    vi.stubGlobal('window', {
-      addEventListener: vi.fn(),
-      removeEventListener: vi.fn(),
-      electron: {
-        auth: {
-          getPendingCallback: vi.fn().mockResolvedValue(null),
-          getCachedSnapshot,
-          getUser,
-          getPricingCatalog,
-          onCallback: vi.fn(() => () => undefined),
-          onLifecycleEvent: vi.fn(() => () => undefined),
-          onQuotaChanged: vi.fn(() => () => undefined),
-          onSessionChanged: vi.fn(() => () => undefined),
-        },
-        enterpriseAccount: {
-          onContextInvalidated: vi.fn(() => () => undefined),
-        },
-        window: {
-          onStateChanged: vi.fn(() => () => undefined),
-        },
-        log: { fromRenderer: vi.fn() },
-      },
-    });
-
-    await authService.init();
-
-    expect(getCachedSnapshot).toHaveBeenCalledOnce();
-    expect(store.getState().auth.isLoading).toBe(false);
-    expect(store.getState().auth.isLoggedIn).toBe(false);
-    expect(getUser).not.toHaveBeenCalled();
-  });
 });
-
 describe('lightweight credits activity refresh', () => {
   test('refreshes only profile summary on credits activity when a display surface is active', async () => {
     vi.useFakeTimers();

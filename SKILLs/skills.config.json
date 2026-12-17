@@ -16,6 +16,10 @@
     "connector-github": { "enabled": false },
     "pkulaw": { "enabled": false },
     "baidu-drive": { "enabled": false },
-    "skill-creator": { "order": 300, "enabled": true, "alwaysEnabled": true }
+    "skill-creator": { "order": 300, "enabled": true, "alwaysEnabled": true },
+    "contextweave-interactive-architecture": { "order": 301, "enabled": true },
+    "public-document-layout": { "order": 302, "enabled": true },
+    "self-improving-agent": { "order": 303, "enabled": true },
+    "unclecheng-reduce-ai-perception-v2": { "order": 304, "enabled": true }
   }
 }

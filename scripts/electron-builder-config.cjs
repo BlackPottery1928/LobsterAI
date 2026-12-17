@@ -7,6 +7,10 @@ const { BuildEnv, PackagingEnv } = require('./build-env.cjs');
 const { readBuildKeyfrom } = require('./build-keyfrom.cjs');
 const { configureMacWebAuthnEntitlements } = require('./mac-webauthn-entitlements.cjs');
 const { packagingEnv } = require('./codown-config.cjs');
+const {
+  applySkillExclusionsToExtraResources,
+  loadSkillExclusions,
+} = require('./skill-exclusions.cjs');
 
 if (process.env[PackagingEnv.OutputDir]) {
   config.directories = { ...config.directories, output: path.resolve(process.env[PackagingEnv.OutputDir]) };
@@ -106,6 +110,17 @@ const silentOnDoubleClick = isChannelBuild && isTruthyBuildEnv(BuildEnv.SilentOn
 
 for (const platformName of ['mac', 'win']) {
   mergeExtraResources(platformName);
+}
+
+const { ids: excludedSkillIds, bundledCount } = loadSkillExclusions();
+// Windows ships SKILLs through extraResources as well (no resources tar), so the
+// exclusion globs must be appended to every platform that copies SKILLs.
+applySkillExclusionsToExtraResources(config, ['mac', 'win']);
+if (excludedSkillIds.length) {
+  console.log(
+    `[skill-exclusions] ${excludedSkillIds.length} of ${bundledCount} bundled skills excluded from packaging: `
+    + excludedSkillIds.join(', '),
+  );
 }
 
 // Resolve explicit signing options consistently for direct and codown builds.

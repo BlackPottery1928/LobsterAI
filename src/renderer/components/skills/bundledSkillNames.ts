@@ -16,6 +16,7 @@ export const BUNDLED_SKILL_DISPLAY_NAMES: Record<string, LocalizedText> = {
   'connector-feishu': { zh: '飞书', en: 'Feishu' },
   'connector-github': { zh: 'GitHub', en: 'GitHub' },
   'connector-wecom': { zh: '企业微信', en: 'WeCom' },
+  'contextweave-interactive-architecture': { zh: '架构图一键生成', en: 'Architecture Diagrams' },
   'docx': { zh: 'Word 文档处理', en: 'Word Documents' },
   'frontend-design': { zh: '前端页面设计', en: 'Frontend Design' },
   'imap-smtp-email': { zh: '邮件收发', en: 'Email (IMAP/SMTP)' },
@@ -23,7 +24,10 @@ export const BUNDLED_SKILL_DISPLAY_NAMES: Record<string, LocalizedText> = {
   'pdf': { zh: 'PDF 处理', en: 'PDF Toolkit' },
   'pkulaw': { zh: '北大法宝', en: 'PKULaw' },
   'pptx': { zh: 'PPT 制作', en: 'PowerPoint Slides' },
+  'public-document-layout': { zh: '党政公文排版', en: 'Public Document Layout' },
+  'self-improving-agent': { zh: '自我改进', en: 'Self-Improving Agent' },
   'skill-creator': { zh: '技能创建', en: 'Skill Creator' },
+  'unclecheng-reduce-ai-perception-v2': { zh: '去 AI 味', en: 'Humanizer' },
   'web-search': { zh: '联网搜索', en: 'Web Search' },
   'xlsx': { zh: '表格处理', en: 'Excel Spreadsheets' },
 };

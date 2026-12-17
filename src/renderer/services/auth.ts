@@ -22,6 +22,7 @@ import type { ModelRuntimeProfile } from '@shared/providers/modelRuntimeProfiles
 import type { EnterpriseAccountContext } from '../../shared/enterpriseAccount/types';
 import { parseModelPresetId, parseModelPresetPreference } from '../../shared/modelPresets/constants';
 import { parseContextWindowOptions } from '../../shared/providers/modelContextWindow';
+import { INTRANET_CREDENTIAL_LOGIN_ENABLED } from '../components/auth/intranetLoginVisibility'; // [INTRA-ONLY]
 import {
   applyEnterpriseAccountContext,
   refreshEnterpriseAccountContext,
@@ -60,6 +61,10 @@ import {
   CreditsRefreshScheduler,
 } from './creditsRefreshScheduler';
 import { i18nService } from './i18n';
+import {
+  loginWithIntranetCredentials,
+  resetIntranetCredentialLogin,
+} from './intranetCredentialLogin';
 import { LogReporterAction, reportYdAnalyzer } from './logReporter';
 import { getCreditQuotaSnapshot } from './lowCreditPurchaseOffer';
 import {
@@ -166,6 +171,8 @@ export interface AvailableServerModelEntry {
   customTag?: unknown;
   busy?: boolean;
 }
+
+const SERVER_PLAN_MODELS_ENABLED: boolean = false;
 
 const readString = (value: unknown): string => (
   typeof value === 'string' ? value.trim() : ''
@@ -636,6 +643,18 @@ class AuthService {
     const attemptId = ++this.loginAttemptSequence;
     writeAuthRendererLog('info', `login attempt ${attemptId} started`);
     browserLoginSession.start();
+
+    if (INTRANET_CREDENTIAL_LOGIN_ENABLED) {
+      return loginWithIntranetCredentials(
+        {
+          applyAuthenticatedState: (user, quota, enterpriseContext) => {
+            this.applyAuthenticatedState(user, quota, null, enterpriseContext);
+          },
+          log: writeAuthRendererLog,
+        },
+        attemptId,
+      );
+    }
 
     try {
       if (replacesAttempt) await window.electron.auth.cancelLogin();
@@ -1201,6 +1220,7 @@ class AuthService {
     this.pendingQuotaCheck = null;
     this.pendingServerModelLoad = null;
     this.serverModelLoadSequence += 1;
+    resetIntranetCredentialLogin();
     this.clearEnterpriseQuotaBoundaryTimer();
     this.unsubCallback?.();
     this.unsubCallback = null;
@@ -1371,6 +1391,9 @@ class AuthService {
    * whole app session, because nothing else re-runs this until the next launch.
    */
   private loadServerModels(): Promise<boolean> {
+    if (!SERVER_PLAN_MODELS_ENABLED) {
+      return Promise.resolve(false);
+    }
     const requestSnapshot = store.getState().auth;
     if (
       !requestSnapshot.isLoggedIn
@@ -1593,6 +1616,11 @@ class AuthService {
     }
   }
 
+  /**
+   * Requests the public pricing catalog for a logged-out read-only load.
+   * The retry/backoff chain lives in runServerModelLoad, the same chain the
+   * logged-in path uses; the two only differ in the request body.
+   */
   private async requestPublicPricingCatalogModels(
     requestSnapshot: AuthAccountRequestSnapshot,
   ): Promise<ServerModelLoadOutcome> {

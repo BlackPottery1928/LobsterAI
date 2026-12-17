@@ -29,6 +29,8 @@ import { isCliConnectorId } from '../shared/mcp/cliConnector';
 import { ProviderName, ProviderRegistry } from '../shared/providers';
 import { CoreSkillId } from '../shared/skills/constants';
 import { DEFAULT_SIDEBAR_TASK_FILTER, type SidebarTaskFilter } from './components/agentSidebar/taskFilter';
+import IntranetCredentialLoginView from './components/auth/IntranetCredentialLoginView'; // [INTRA-ONLY]
+import { INTRANET_CREDENTIAL_LOGIN_ENABLED } from './components/auth/intranetLoginVisibility'; // [INTRA-ONLY]
 import { CoworkView } from './components/cowork';
 import {
   CoworkShortcutDirection,
@@ -2318,6 +2320,7 @@ const App: React.FC = () => {
         deferred={isLaunchAdBlocking}
       />
       <DailyCheckInCelebrationHost />
+      {INTRANET_CREDENTIAL_LOGIN_ENABLED && <IntranetCredentialLoginView />}
       {windowsStandaloneTitleBar}
       <div
         className="relative flex flex-1 min-h-0 overflow-hidden"

@@ -26,8 +26,9 @@ import {
   ArtifactPublishEntryPoint,
   reportArtifactPreviewAction,
 } from './artifactAnalytics';
+import { ARTIFACT_DEPLOY_HIDDEN } from './artifactDeployVisibility';
 import { useOptionalArtifactFileShare } from './ArtifactFileShareController';
-import { isArtifactFileShareable } from './artifactFileSharePolicy';
+import { ARTIFACT_SHARE_HIDDEN, isArtifactFileShareable } from './artifactFileSharePolicy';
 import ArtifactPreviewIdentity from './ArtifactPreviewIdentity';
 import { getCachedHtmlDocumentTitle, prefetchHtmlDocumentTitle } from './htmlDocumentTitle';
 import { getPreviewCardDescriptor } from './previewCardPolicy';
@@ -419,10 +420,13 @@ const ArtifactPreviewCard: React.FC<ArtifactPreviewCardProps> = ({
     [artifact, resolvedHtmlTitle],
   );
   const supportsOpenMenu = descriptor.supportsOpenMenu;
-  const canShare = artifact.type !== ArtifactTypeValue.LocalService &&
+  // [INTRA-ONLY] Intranet builds hide every website-deployment / share entry point.
+  const canShare = !ARTIFACT_SHARE_HIDDEN &&
+    artifact.type !== ArtifactTypeValue.LocalService &&
     Boolean(artifactFileShare) &&
     isArtifactFileShareable(artifact);
-  const canDeploy = artifact.type === ArtifactTypeValue.LocalService &&
+  const canDeploy = !ARTIFACT_DEPLOY_HIDDEN &&
+    artifact.type === ArtifactTypeValue.LocalService &&
     Boolean(onDeployLocalService);
 
   const prefetchFilePath = supportsOpenMenu && artifact.type !== ArtifactTypeValue.LocalService

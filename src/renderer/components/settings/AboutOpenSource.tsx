@@ -37,7 +37,7 @@ const openExternalLink = (url: string): void => {
 /** Info-card rows for the repository and license; rendered inside the About card. */
 export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }) => (
   <>
-    <div className={infoRowClassName}>
+    <div className={infoRowClassName} style={{ display: 'none' }}>
       <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutSourceCode')}</span>
       <button
         type="button"
@@ -51,7 +51,7 @@ export const AboutOpenSourceRows: React.FC<AboutOpenSourceProps> = ({ onAction }
         {OPEN_SOURCE_REPO_URL}
       </button>
     </div>
-    <div className={infoRowClassName}>
+    <div className={infoRowClassName} style={{ display: 'none' }}>
       <span className={`shrink-0 ${SETTINGS_ITEM_TITLE_TEXT} text-foreground`}>{i18nService.t('aboutLicense')}</span>
       <button
         type="button"

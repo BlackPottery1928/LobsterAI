@@ -79,10 +79,24 @@ test('ships always-enabled core skills and opt-in connector skills and excludes 
   const config = JSON.parse(fs.readFileSync(path.join(root, 'skills.config.json'), 'utf8'));
   const expectedCoreIds = Object.values(CoreSkillId).sort();
   const connectorIds = ['baidu-drive', 'connector-dingtalk', 'connector-feishu', 'connector-github', 'connector-wecom', 'pkulaw'];
-  expect(Object.keys(config.defaults).sort()).toEqual([...expectedCoreIds, ...connectorIds].sort());
+  // Optional bundled skills ship with the app and start enabled, but the user
+  // can switch them off, so they are not part of CoreSkillId.
+  const optionalBundledIds = [
+    'contextweave-interactive-architecture',
+    'public-document-layout',
+    'self-improving-agent',
+    'unclecheng-reduce-ai-perception-v2',
+  ];
+  expect(Object.keys(config.defaults).sort())
+    .toEqual([...expectedCoreIds, ...connectorIds, ...optionalBundledIds].sort());
 
   for (const id of expectedCoreIds) {
     expect(config.defaults[id]).toMatchObject({ enabled: true, alwaysEnabled: true });
+    expect(fs.existsSync(path.join(root, id, 'SKILL.md'))).toBe(true);
+  }
+  for (const id of optionalBundledIds) {
+    expect(config.defaults[id]).toMatchObject({ enabled: true });
+    expect(config.defaults[id].alwaysEnabled ?? false).toBe(false);
     expect(fs.existsSync(path.join(root, id, 'SKILL.md'))).toBe(true);
   }
   for (const id of connectorIds) {
