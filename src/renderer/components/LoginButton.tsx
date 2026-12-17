@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { useSelector } from 'react-redux';
 
+import { ENABLE_SIDEBAR_LOGIN_PROMO } from '../../shared/featureFlags';
 import { FeedbackUiEvent } from '../../shared/feedback/constants';
 import type { SubscriptionTrialState } from '../../shared/subscriptionTrial/constants';
 import inviteCreditsIconUrl from '../assets/icons/invite-credits.svg';
@@ -1221,7 +1222,7 @@ const LoginButton: React.FC<LoginButtonProps> = ({
           )
         )}
       </button>
-      {useSidebarPromoLogin && !loginSessionActive && (
+      {ENABLE_SIDEBAR_LOGIN_PROMO && useSidebarPromoLogin && !loginSessionActive && (
         <SidebarLoginPromoBubble
           autoVisible={loginPromoTipVisible}
           pennyOfferVisible={loggedOutPennyActivityEntryVisible}

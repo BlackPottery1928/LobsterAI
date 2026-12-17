@@ -17,7 +17,7 @@ import { AuthAccessPolicy } from '../shared/auth/constants';
 import { BrowserPasskeyUiEvent } from '../shared/browserWebAccess/passkeys';
 import { OpenClawQuestion } from '../shared/cowork/openclawQuestion';
 import { DesktopCompanionMainPage } from '../shared/desktopCompanion/constants';
-import { ENABLE_EXPERT_PLAZA_UI, ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../shared/featureFlags';
+import { ENABLE_EXPERT_PLAZA_UI, ENABLE_LAUNCH_AD_UI, ENABLE_MOBILE_REMOTE_AND_CLOUD_SYNC } from '../shared/featureFlags';
 import { FeedbackUiEvent } from '../shared/feedback/constants';
 import { ImageCreation } from '../shared/imageCreation/constants';
 import {
@@ -275,7 +275,9 @@ const App: React.FC = () => {
   const [privacyAgreed, setPrivacyAgreed] = useState<boolean | null>(null);
   // Start blocked on mount so secondary startup pop-ups wait until LaunchAdModal
   // finishes its initial eligibility check (or settles via its guard timer).
-  const [isLaunchAdBlocking, setIsLaunchAdBlocking] = useState(true);
+  // [INTRA-ONLY] With the launch ad switched off nothing ever clears the flag,
+  // so it must start unset or every pop-up that waits on it stays blocked.
+  const [isLaunchAdBlocking, setIsLaunchAdBlocking] = useState(ENABLE_LAUNCH_AD_UI);
   const [isNewUserOnboardingDismissed, setIsNewUserOnboardingDismissed] = useState(false);
   const [enterpriseConfig, setEnterpriseConfig] = useState<{
     ui?: Record<string, 'hide' | 'disable' | 'readonly'>;
@@ -2311,10 +2313,12 @@ const App: React.FC = () => {
         <OwnershipHost onOpenTask={handleOpenOwnershipTask} />
         <LegacyHistorySyncModal onOpenTask={handleOpenLegacyTask} />
       </>}
-      <LaunchAdModal
-        enabled={privacyAgreed === true && !isOverlayActive}
-        onBlockingChange={setIsLaunchAdBlocking}
-      />
+      {ENABLE_LAUNCH_AD_UI && (
+        <LaunchAdModal
+          enabled={privacyAgreed === true && !isOverlayActive}
+          onBlockingChange={setIsLaunchAdBlocking}
+        />
+      )}
       <StartupCreditCampaign
         enabled={privacyAgreed === true && !isEnterpriseAccount}
         deferred={isLaunchAdBlocking}
