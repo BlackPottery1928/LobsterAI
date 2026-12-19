@@ -81,6 +81,7 @@ import FeedbackDialog from './feedback/FeedbackDialog';
 import BrainIcon from './icons/BrainIcon';
 import EditIcon from './icons/EditIcon';
 import MessageCopyIcon from './icons/MessageCopyIcon';
+import PlugIcon from './icons/PlugIcon';
 import RemoteControlIcon from './icons/RemoteControlIcon';
 import IMSettings from './im/IMSettings';
 import { RemoteDeviceHelp } from './remote/RemoteDeviceHelp';
@@ -664,6 +665,7 @@ const SETTINGS_TAB_SHORTCUT_COMMANDS: ShortcutCommandDefinition[] = [
   // { key: ShortcutAction.OpenSettingsIm, tabLabelKey: 'imBot' },
   { key: ShortcutAction.OpenSettingsBrowser, tabLabelKey: 'browserWebAccessTab' },
   { key: ShortcutAction.OpenSettingsMemory, tabLabelKey: 'coworkMemoryTitle' },
+  { key: ShortcutAction.OpenSettingsPlugins, tabLabelKey: 'pluginsTab' },
   { key: ShortcutAction.OpenSettingsDataPrivacy, tabLabelKey: 'dataPrivacyTab' },
   { key: ShortcutAction.OpenSettingsAbout, tabLabelKey: 'about' },
 ].map(command => ({
@@ -4053,7 +4055,9 @@ const Settings: React.FC<SettingsProps> = ({
       { key: SettingsTabId.CoworkMemory,     label: i18nService.t('coworkMemoryTitle'),     icon: <BrainIcon className="h-5 w-5" /> },
       { key: SettingsTabId.BrowserWebAccess, label: i18nService.t('browserWebAccessTab'),   icon: <GlobeAltIcon className="h-5 w-5" /> },
       { key: SettingsTabId.RemoteDevices, label: i18nService.t('remoteDeviceManagement'), icon: <RemoteControlIcon className="h-5 w-5" /> },
+      { key: SettingsTabId.Plugins,          label: i18nService.t('pluginsTab'),            icon: <PlugIcon className="h-5 w-5" /> },
       { key: SettingsTabId.DataPrivacy,      label: i18nService.t('dataPrivacyTab'),        icon: <ShieldCheckIcon className="h-5 w-5" /> },
+      { key: SettingsTabId.Experimental,     label: i18nService.t('experimentalTab'),       icon: <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth={1.5} stroke="currentColor" className="h-5 w-5"><path strokeLinecap="round" strokeLinejoin="round" d="M9.75 3v6.4c0 .35-.09.68-.27.98l-4.4 7.34A2 2 0 0 0 6.8 20.75h10.4a2 2 0 0 0 1.72-3.03l-4.4-7.34a1.9 1.9 0 0 1-.27-.98V3M8.25 3h7.5M7.5 14.25h9" /></svg> },
       { key: SettingsTabId.Help,             label: i18nService.t('helpAndFeedback'),       icon: <QuestionMarkCircleIcon className="h-5 w-5" /> },
       { key: SettingsTabId.About,            label: i18nService.t('about'),                 icon: <InformationCircleIcon className="h-5 w-5" /> },
     ];
@@ -4368,9 +4372,7 @@ const Settings: React.FC<SettingsProps> = ({
           );
         })()}
 
-        <div style={{ display: 'none' }}>
-          <SkinSettingsSection onStartAiSkin={onStartAiSkin} />
-        </div>
+        <SkinSettingsSection onStartAiSkin={onStartAiSkin} />
 
         <div className="mt-5 divide-y divide-border rounded-xl border border-border bg-surface">
           <div className="px-4 py-3">
@@ -4621,7 +4623,7 @@ const Settings: React.FC<SettingsProps> = ({
                         </div>
 
                         {openClawGatewayHttpUrl ? (
-                          <div className="mt-3 flex max-w-full items-center gap-2 rounded-lg border border-border-subtle bg-surface-raised/60 p-1.5" style={{ display: 'none' }}>
+                          <div className="mt-3 flex max-w-full items-center gap-2 rounded-lg border border-border-subtle bg-surface-raised/60 p-1.5">
                             <span className={`shrink-0 rounded-md bg-background px-2 py-1 ${SETTINGS_META_TEXT} font-medium text-secondary`}>
                               {i18nService.t('openClawGatewayAddress')}
                             </span>

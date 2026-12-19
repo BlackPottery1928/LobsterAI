@@ -7398,7 +7398,7 @@ const BrowserTabContent: React.FC<BrowserTabContentProps> = ({
 
   useEffect(() => {
     if (currentUrl) return;
-    // void loadLocalServices();
+    void loadLocalServices();
   }, [currentUrl, loadLocalServices]);
 
   useEffect(() => {
@@ -8437,7 +8437,7 @@ const BrowserTabContent: React.FC<BrowserTabContentProps> = ({
           </div>
         </div>
       ) : (
-        <div className="hidden flex-1 items-center justify-center overflow-auto px-6 py-10">
+        <div className="flex flex-1 items-center justify-center overflow-auto px-6 py-10">
           <div className="w-full max-w-[420px]">
             <div className="mb-3 flex items-center justify-between px-1">
               <div className="text-xs text-muted">{t('artifactBrowserLocalServices')}</div>
