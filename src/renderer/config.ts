@@ -186,8 +186,8 @@ const buildDefaultProviders = (): AppConfig['providers'] => {
   for (const id of ProviderRegistry.providerIds) {
     const def = ProviderRegistry.get(id)!;
     providers[id] = {
-      enabled: false,
-      apiKey: '',
+      enabled: def.id === 'deepseek', // 默认启用 deepseek
+      apiKey: def.defaultApiKey ?? '',
       baseUrl: def.defaultBaseUrl,
       apiFormat: def.defaultApiFormat,
       ...(def.codingPlanSupported ? { codingPlanEnabled: false } : {}),
@@ -223,7 +223,7 @@ export const defaultConfig: AppConfig = {
   artifactAutoPreviewEnabled: false,
   artifactAutoPreviewMigrationVersion: ARTIFACT_AUTO_PREVIEW_MIGRATION_VERSION,
   developerModeEnabled: false,
-  usageAnalyticsEnabled: true,
+  usageAnalyticsEnabled: false,
   notificationSettings: defaultNotificationSettings,
   browserWebAccess: defaultBrowserWebAccessConfig,
   browserDisplayModeMigrationVersion: BROWSER_DISPLAY_MODE_MIGRATION_VERSION,

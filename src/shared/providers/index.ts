@@ -2,10 +2,13 @@ export { resolveCodingPlanBaseUrl } from './codingPlan';
 export type { ProviderDef } from './constants';
 export {
   ApiFormat,
+  applyDefinitionOwnedProviderConfig,
+  applyDefinitionOwnedProviders,
   AuthType,
   canonicalizeDshModelRef,
   canonicalizeDshProviderId,
   OpenAIApiMode,
+  isDefinitionOwnedProvider,
   OpenClawApi,
   OpenClawProviderId,
   ProviderAuthType,

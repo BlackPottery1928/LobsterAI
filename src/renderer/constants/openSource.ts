@@ -7,3 +7,7 @@ export const DSH_OPEN_SOURCE_REPO_URL = 'https://github.com/deepseek-ai/deepseek
 // Enterprise manifests can set `ui.openSource: "hide"` to drop the About page's
 // repository/license rows, star prompt, and engine acknowledgement.
 export const OPEN_SOURCE_ENTERPRISE_UI_KEY = 'openSource';
+
+// [INTRA-ONLY] The intranet build ships without the public repository, so the
+// star/fork invitation under the About card is hidden.
+export const OPEN_SOURCE_STAR_PROMPT_HIDDEN = true;

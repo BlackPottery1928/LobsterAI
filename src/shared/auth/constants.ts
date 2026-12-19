@@ -46,6 +46,11 @@ export interface AuthLoginResult {
   redirectUrl?: string;
   error?: string;
   reason?: AuthLoginFailureReason;
+  /**
+   * [INTRA-ONLY] The user dismissed the credential form. Kept apart from
+   * `error`: callers stay silent instead of reporting a failed login.
+   */
+  cancelled?: boolean;
 }
 
 export const AuthSessionStatus = {

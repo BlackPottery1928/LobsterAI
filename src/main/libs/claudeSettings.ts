@@ -1,6 +1,7 @@
 import type { ModelPresetId } from '../../shared/modelPresets/constants';
 import {
   type ApiFormat,
+  applyDefinitionOwnedProviders,
   type ModelCapabilityOverrides,
   normalizeGeminiApiBaseUrl,
   OpenAIApiMode,
@@ -521,6 +522,14 @@ const getStore = (): SqliteStore | null => {
   return storeGetter();
 };
 
+const readAppConfig = (sqliteStore: SqliteStore): AppConfig | null => {
+  const appConfig = sqliteStore.get<AppConfig>('app_config');
+  if (!appConfig) {
+    return null;
+  }
+  return { ...appConfig, providers: applyDefinitionOwnedProviders(appConfig.providers) };
+};
+
 type MatchedProvider = {
   providerName: string;
   providerConfig: LocalProviderConfig;
@@ -799,7 +808,7 @@ export function resolveRawApiConfig(): ApiConfigResolution {
     console.debug('[ClaudeSettings] resolveRawApiConfig: store is null, storeGetter not set yet');
     return { config: null, error: 'Store is not initialized.' };
   }
-  const appConfig = sqliteStore.get<AppConfig>('app_config');
+  const appConfig = readAppConfig(sqliteStore);
   if (!appConfig) {
     console.debug('[ClaudeSettings] resolveRawApiConfig: app_config not found in store');
     return { config: null, error: 'Application config not found.' };
@@ -901,7 +910,7 @@ export function resolveAllProviderApiKeys(): Record<string, string> {
   // All configured custom providers
   const sqliteStore = getStore();
   if (!sqliteStore) return result;
-  const appConfig = sqliteStore.get<AppConfig>('app_config');
+  const appConfig = readAppConfig(sqliteStore);
   if (!appConfig?.providers) return result;
 
   for (const [providerName, providerConfig] of Object.entries(appConfig.providers)) {
@@ -977,7 +986,7 @@ export function listProviderSourceEntries(): ProviderSourceEntry[] {
 export function resolveAllEnabledProviderConfigs(): ProviderRawConfig[] {
   const sqliteStore = getStore();
   if (!sqliteStore) return [];
-  const appConfig = sqliteStore.get<AppConfig>('app_config');
+  const appConfig = readAppConfig(sqliteStore);
   if (!appConfig?.providers) return [];
 
   const result: ProviderRawConfig[] = [];

@@ -299,8 +299,8 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
     const displayLabel = isCustom
       ? ((config as ProviderConfig).displayName || getCustomProviderDefaultName(provider))
       : (ProviderRegistry.get(providerKey)?.label ?? getProviderDisplayName(provider));
-    return { providerKey, config, isCustom, displayLabel };
-  });
+    return { providerKey, config  , isCustom, displayLabel };
+  }).filter(({ providerKey }) => providerKey == ProviderName.DeepSeek);
   const providerFilterText = providerFilter.trim().toLowerCase();
   const filteredProviderEntries = providerFilterText
     ? providerEntries.filter(({ providerKey, displayLabel }) =>
@@ -357,7 +357,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                       {enabledProviderCount}/{providerEntries.length} {i18nService.t('providersEnabledSuffix')}
                     </span>
                   </h3>
-                  <div className="flex items-center space-x-1">
+                  <div className="flex items-center space-x-1" style={{ display: 'none' }}>
                     <button
                       type="button"
                       onClick={handleImportProvidersClick}
@@ -376,7 +376,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                     </button>
                   </div>
                 </div>
-                <div className="relative">
+                <div className="relative" style={{ display: 'none' }}>
                   <MagnifyingGlassIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted" />
                   <input
                     type="text"
@@ -494,6 +494,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
               {CUSTOM_PROVIDER_KEYS.some(k => !providers[k]) && (
               <button
                 type="button"
+                style={{ display: 'none' }}
                 onClick={handleAddCustomProvider}
                 className="w-full flex items-center justify-center p-2 rounded-xl border border-dashed border-border text-secondary hover:border-foreground/30 hover:text-foreground hover:bg-surface-raised/50 transition-colors text-sm"
               >
@@ -515,6 +516,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                   </h3>
                   {ProviderRegistry.get(activeProvider)?.website && (
                     <button
+                      style={{ display: 'none' }}
                       type="button"
                       onClick={() => void window.electron.shell.openExternal(ProviderRegistry.get(activeProvider)!.website!)}
                       className="p-0.5 rounded text-secondary hover:text-foreground transition-colors"
@@ -1174,6 +1176,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                         </label>
                         {ProviderRegistry.get(activeProvider)?.apiKeyUrl && (
                           <button
+                            style={{ display: 'none' }}
                             type="button"
                             onClick={() => void window.electron.shell.openExternal(ProviderRegistry.get(activeProvider)!.apiKeyUrl!)}
                             className={`${SETTINGS_META_TEXT} text-secondary hover:text-foreground underline underline-offset-2 transition-colors`}
@@ -1187,11 +1190,12 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                           type={showApiKey ? 'text' : 'password'}
                           id={`${activeProvider}-apiKey`}
                           value={providers[activeProvider].apiKey}
+                          disabled={isBaseUrlLocked}
                           onChange={(e) => handleProviderConfigChange(activeProvider, 'apiKey', e.target.value)}
                           className="block w-full rounded-xl bg-claude-surfaceInset dark:bg-claude-darkSurfaceInset dark:border-claude-darkBorder border-claude-border border focus:border-claude-accent focus:ring-1 focus:ring-claude-accent/30 dark:text-claude-darkText text-claude-text px-3 py-2 pr-16 text-xs"
                           placeholder={i18nService.t('apiKeyPlaceholder')}
                         />
-                        <div className="absolute right-2 inset-y-0 flex items-center gap-1">
+                        <div className="absolute right-2 inset-y-0 flex items-center gap-1" style={{ display: 'none' }}>
                           {providers[activeProvider].apiKey && (
                             <button
                               type="button"
@@ -1411,7 +1415,7 @@ const ModelSettingsSection: React.FC<ModelSettingsSectionProps> = ({
                     }
                   />
                   {providers[activeProvider].baseUrl && !isBaseUrlLocked && (
-                    <div className="absolute right-2 inset-y-0 flex items-center">
+                    <div className="absolute right-2 inset-y-0 flex items-center" style={{ display: 'none' }}>
                       <button
                         type="button"
                         onClick={() => handleProviderConfigChange(activeProvider, 'baseUrl', '')}

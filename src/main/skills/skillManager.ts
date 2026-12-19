@@ -27,6 +27,7 @@ import {
 } from '../skins/skinPackSkillResources';
 import { SqliteStore } from '../sqliteStore';
 import { removeRetiredBundledSkills, removeRetiredSkillEntries, RETIRED_BUNDLED_SKILL_IDS } from './retiredBundledSkills';
+import { isSkillExcluded } from './local/skillExclusions';
 import {
   createSkillChangeBatch,
   type SkillChangeBatch,
@@ -1778,6 +1779,7 @@ export class SkillManager {
       userDirs.forEach(dir => {
         const skillId = path.basename(dir);
         if (builtInSkillIds.has(skillId)) return;
+        if (isSkillExcluded(skillId)) return;
         if (skillId === ComputerUseSkillId.BuiltIn && !isComputerUseKitInstalled(store)) {
           return;
         }

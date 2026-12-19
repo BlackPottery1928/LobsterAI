@@ -81,7 +81,17 @@ function createSkillsPayloadFilter(skillsRoot) {
   };
 }
 
+/**
+ * Combine two Windows tar SKILLs filters into one predicate. The tar packer
+ * only supports one filter per source entry, and two entries for the same
+ * directory each walk the full tree, so each re-adds what the other dropped.
+ */
+function combineSkillFilters(...filters) {
+  return (filePath, stat) => filters.every(filter => filter(filePath, stat));
+}
+
 module.exports = {
+  combineSkillFilters,
   configureWindowsSkillsPayload,
   createSkillsExtraResourceExclusions,
   createSkillsPayloadFilter,

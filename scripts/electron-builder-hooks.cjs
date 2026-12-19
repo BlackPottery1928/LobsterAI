@@ -7,6 +7,8 @@ const asar = require('@electron/asar');
 const { RemoteWorkerFile } = require('../src/main/remote/remoteWorkerPath.ts');
 const { ensurePortablePythonRuntime, checkRuntimeHealth } = require('./setup-python-runtime.js');
 const { configureBetterSqlite3Payload } = require('./better-sqlite3-payload.cjs');
+const { ensureSkillPythonDeps } = require('./setup-skill-python-deps.js');
+const { loadSkillExclusions } = require('./skill-exclusions.cjs');
 const { configureWindowsSkillsPayload } = require('./skill-payload.cjs');
 const { prepareMacSkills, verifyPackagedMacSkills } = require('./skill-mac-dependencies.cjs');
 
@@ -255,6 +257,7 @@ function installSkillDependencies() {
   console.log('[electron-builder-hooks] Installing skill dependencies...');
 
   const entries = readdirSync(skillsDir);
+  const excludedSkillIds = loadSkillExclusions().idSet;
   let installedCount = 0;
   let skippedCount = 0;
   let failedCount = 0;
@@ -263,6 +266,11 @@ function installSkillDependencies() {
     const skillPath = path.join(skillsDir, entry);
     const stat = statSync(skillPath);
     if (!stat.isDirectory()) continue;
+
+    if (excludedSkillIds.has(entry)) {
+      console.log(`[electron-builder-hooks]   ${entry}: excluded from packaging, skipping dependency install`);
+      continue;
+    }
 
     const packageJsonPath = path.join(skillPath, 'package.json');
     const nodeModulesPath = path.join(skillPath, 'node_modules');
@@ -456,6 +464,7 @@ async function beforePack(context) {
 
   console.log('[electron-builder-hooks] Windows target detected, ensuring portable Python runtime is prepared...');
   await ensurePortablePythonRuntime({ required: true });
+  await ensureSkillPythonDeps({ required: true });
   const pythonRuntimeRoot = path.join(__dirname, '..', 'resources', 'python-win');
   const runtimeHealth = checkRuntimeHealth(pythonRuntimeRoot, { requirePip: true });
   if (!runtimeHealth.ok) {

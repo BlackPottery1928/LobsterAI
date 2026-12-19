@@ -9,6 +9,7 @@ import React, {
 } from 'react';
 import { useSelector } from 'react-redux';
 
+import { ENABLE_SIDEBAR_LOGIN_PROMO } from '../../shared/featureFlags';
 import { FeedbackUiEvent } from '../../shared/feedback/constants';
 import type { SubscriptionTrialState } from '../../shared/subscriptionTrial/constants';
 import inviteCreditsIconUrl from '../assets/icons/invite-credits.svg';
@@ -702,7 +703,7 @@ const UserMenu: React.FC<UserMenuProps> = ({
       </div>
 
       {/* Account destinations */}
-      <div className="py-1">
+      <div className="py-1" style={{ display: 'none' }}>
         {visibleAccountPlan && (
           <AccountPlanAction
             label={visibleAccountPlan.label}
@@ -720,8 +721,7 @@ const UserMenu: React.FC<UserMenuProps> = ({
           />
         )}
         <DailyCheckInAccountMenuEntry
-          enabled={startupCreditEntry.resolved
-            && !startupCreditEntry.available}
+          enabled={false}
           initialSnapshot={dailyCheckInSnapshot}
           loadOnMount={false}
           suppressed={!startupCreditEntry.resolved
@@ -743,17 +743,17 @@ const UserMenu: React.FC<UserMenuProps> = ({
           label={i18nService.t('authUsageOverview')}
           onClick={handleUsageOverview}
         />
-        <AccountMenuAction
-          icon={<PortalMenuIcon src={rechargeIconUrl} darkInvert />}
-          label={i18nService.t('authGoRecharge')}
-          onClick={handleRecharge}
-        />
+          <AccountMenuAction
+            icon={<PortalMenuIcon src={rechargeIconUrl} darkInvert />}
+            label={i18nService.t('authGoRecharge')}
+            onClick={handleRecharge}
+          />
       </div>
 
       <AccountMenuSeparator />
 
       {/* Campaigns, invitations and feedback */}
-      <div className="py-1">
+      <div className="py-1"  style={{ display: 'none' }}>
         {campaignActionLabel && (
           <AccountMenuAction
             icon={<PortalMenuIcon src={promoSubscriptionIconUrl} darkInvert />}
@@ -773,11 +773,13 @@ const UserMenu: React.FC<UserMenuProps> = ({
           );
         })}
         {pennyActivityEntryVisible && (
-          <AccountMenuAction
-            icon={<PennyActivityIcon />}
-            label={i18nService.t('authPennyActivityEntry')}
-            onClick={handlePennyActivity}
-          />
+          <div style={{ display: 'none' }}>
+            <AccountMenuAction
+              icon={<PennyActivityIcon />}
+              label={i18nService.t('authPennyActivityEntry')}
+              onClick={handlePennyActivity}
+            />
+          </div>
         )}
         <AccountMenuAction
           icon={<PortalMenuIcon src={inviteCreditsIconUrl} darkInvert />}
@@ -1220,7 +1222,7 @@ const LoginButton: React.FC<LoginButtonProps> = ({
           )
         )}
       </button>
-      {useSidebarPromoLogin && !loginSessionActive && (
+      {ENABLE_SIDEBAR_LOGIN_PROMO && useSidebarPromoLogin && !loginSessionActive && (
         <SidebarLoginPromoBubble
           autoVisible={loginPromoTipVisible}
           pennyOfferVisible={loggedOutPennyActivityEntryVisible}
